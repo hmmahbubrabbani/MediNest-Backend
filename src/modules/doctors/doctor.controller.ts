@@ -74,6 +74,17 @@ export async function listDoctors(req: Request, res: Response): Promise<void> {
   });
 }
 
+// GET /api/v1/doctors/cities — distinct cities for the catalog dropdown (verified, active only)
+export async function listCities(_req: Request, res: Response): Promise<void> {
+  try {
+    const cities = await Doctor.distinct("city", { isVerified: true, isSuspended: false });
+    res.status(200).json({ cities: cities.filter((c) => typeof c === "string" && c.trim()).sort() });
+  } catch (err) {
+    console.error("List cities error:", err);
+    res.status(500).json({ success: false, message: "Failed to load cities" });
+  }
+}
+
 // GET /api/v1/doctors/:id — single specialist profile
 export async function getDoctorById(req: Request, res: Response): Promise<void> {
   try {
