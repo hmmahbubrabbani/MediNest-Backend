@@ -29,6 +29,14 @@ const googleLoginSchema = z.object({
   role: z.enum(["USER", "OPERATOR"]).optional(),
 });
 
+// Self-service profile update (My Profile page). Only these fields — never role/email.
+const updateMeSchema = z.object({
+  name: z.string().min(2).max(80).optional(),
+  phone: z.string().max(30).optional(),
+  bio: z.string().max(500).optional(),
+  avatarUrl: z.string().url().optional().or(z.literal("")),
+});
+
 const cookieOptions = {
   httpOnly: true,
   secure: env.NODE_ENV === "production",
@@ -198,10 +206,53 @@ export async function getMe(req: Request, res: Response): Promise<void> {
     }
     res.status(200).json({
       success: true,
-      user: { id: user._id, name: user.name, email: user.email, role: user.role, avatarUrl: user.avatarUrl },
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        avatarUrl: user.avatarUrl,
+        phone: user.phone,
+        bio: user.bio,
+      },
     });
   } catch (err) {
     res.status(500).json({ success: false, message: "Failed to get user info" });
+  }
+}
+
+// Update current user's profile (name, phone, bio, avatar) — used by the My Profile page
+export async function updateMe(req: Request, res: Response): Promise<void> {
+  try {
+    const parsed = updateMeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ success: false, message: parsed.error.issues[0]?.message ?? "Invalid profile data" });
+      return;
+    }
+    const updates = parsed.data;
+    if (Object.keys(updates).length === 0) {
+      res.status(400).json({ success: false, message: "No valid fields provided" });
+      return;
+    }
+    const user = await User.findByIdAndUpdate(req.user?.userId, { $set: updates }, { new: true }).select("-password");
+    if (!user) {
+      res.status(404).json({ success: false, message: "User not found" });
+      return;
+    }
+    res.status(200).json({
+      success: true,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        avatarUrl: user.avatarUrl,
+        phone: user.phone,
+        bio: user.bio,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: "Failed to update profile" });
   }
 }
 
