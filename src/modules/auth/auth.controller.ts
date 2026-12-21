@@ -24,6 +24,9 @@ const loginSchema = z.object({
 
 const googleLoginSchema = z.object({
   credential: z.string(),
+  // Optional role for NEW Google sign-ups (registration flow). Never applies to existing
+  // accounts, and ADMIN can never be self-assigned.
+  role: z.enum(["USER", "OPERATOR"]).optional(),
 });
 
 const cookieOptions = {
@@ -102,7 +105,7 @@ export async function googleLogin(req: Request, res: Response): Promise<void> {
       return;
     }
 
-    const { credential } = parsed.data;
+    const { credential, role } = parsed.data;
 
     // Verify the Google ID token against Google's tokeninfo endpoint
     const googleResponse = await fetch(
@@ -156,7 +159,7 @@ export async function googleLogin(req: Request, res: Response): Promise<void> {
         name,
         email,
         password: hashedPassword,
-        role: "USER", // Default role for Google sign-up
+        role: role ?? "USER", // Default role for Google sign-up
         avatarUrl: picture,
         googleId,
       });
