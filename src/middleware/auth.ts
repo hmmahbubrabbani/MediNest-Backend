@@ -6,6 +6,7 @@ import { User, type UserRole } from "../modules/auth/user.model.js";
 export interface AuthPayload {
   userId: string;
   role: UserRole;
+  isSuspended?: boolean;
 }
 
 declare global {
@@ -32,7 +33,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    req.user = { userId: String(user._id), role: user.role };
+    req.user = { userId: String(user._id), role: user.role, isSuspended: user.isSuspended };
     next();
   } catch {
     res.status(401).json({ success: false, message: "Invalid or expired token" });

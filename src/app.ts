@@ -2,12 +2,20 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { env } from "./config/env.js";
-import { errorHandler } from "./middleware/errorHandler.js";
 import authRoutes from "./modules/auth/auth.routes.js";
+import { errorHandler } from "./middleware/errorHandler.js";
+import appointmentRoutes from "./modules/appointments/appointment.routes.js";
+import slotRoutes from "./modules/slots/slot.routes.js";
+import adminRoutes from "./modules/admin/admin.routes.js";
+import analyticsRoutes from "./modules/analytics/analytics.routes.js";
+import doctorRoutes from "./modules/doctors/doctor.routes.js";
+import paymentRoutes from "./modules/payments/payment.routes.js";
+import aiRoutes from "./modules/ai/ai.routes.js";
+import supportRoutes from "./modules/support/ticket.routes.js";
+import { authenticate, authorize } from "./middleware/auth.js";
+
 const app = express();
 
-
-app.use("/api/v1/auth", authRoutes);
 app.use(
   cors({
     origin: env.CLIENT_URL,
@@ -15,15 +23,40 @@ app.use(
   })
 );
 app.use(express.json());
-app.use(express.urlencoded({ extended: true })); // Required for SSLCommerz callback POSTs
+app.use(express.urlencoded({ extended: true })); // Required for form POSTs
 app.use(cookieParser());
 
 app.get("/api/v1/health", (_req, res) => {
   res.status(200).json({ ok: true, service: "medinest-server" });
 });
 
-// Mount feature routers here: /auth, /doctors, /slots, /appointments, /payments, /analytics, /ai
+// Auth routes: email/password + Google OAuth
+app.use("/api/v1/auth", authRoutes);
+
+// Doctors: public specialist catalog (compound filter + pagination)
+app.use("/api/v1/doctors", doctorRoutes);
+
+// Appointments: authenticated users (controller scopes mine/queue/cancel/progress by ownership & role)
+app.use("/api/v1/appointments", authenticate, appointmentRoutes);
+
+// Slots: public read; mutations authenticated inside the router (OPERATOR/ADMIN)
+app.use("/api/v1/slots", slotRoutes);
+
+// Payments: initiate + history authenticated; Stripe webhook verified via signature
+app.use("/api/v1/payments", paymentRoutes);
+
+// AI Health Assistant: public triage endpoint
+app.use("/api/v1/ai", aiRoutes);
+
+// Support: public ticket submission; admin triage enforced inside the router
+app.use("/api/v1/support", supportRoutes);
+
+// Admin: strictly ADMIN only
+app.use("/api/v1/admin", authenticate, authorize("ADMIN"), adminRoutes);
+
+// Analytics: OPERATOR or ADMIN
+app.use("/api/v1/analytics", authenticate, authorize("OPERATOR", "ADMIN"), analyticsRoutes);
 
 app.use(errorHandler);
 
-export default app; 
+export default app;

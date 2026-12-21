@@ -11,6 +11,7 @@ export interface IUser extends Document {
   phone?: string;
   bio?: string;
   isSuspended: boolean;
+  googleId?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,6 +26,7 @@ const userSchema = new Schema<IUser>(
     phone: { type: String, default: "" },
     bio: { type: String, default: "" },
     isSuspended: { type: Boolean, default: false },
+    googleId: { type: String, unique: true, sparse: true },
   },
   { timestamps: true }
 );

@@ -1,0 +1,46 @@
+src/app.ts(9,25): error TS2307: Cannot find module './modules/admin/admin.routes.js' or its corresponding type declarations.
+src/modules/appointments/appointment.controller.ts(2,36): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/appointments/appointment.controller.ts(4,28): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/appointments/appointment.controller.ts(5,24): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/appointments/appointment.controller.ts(6,22): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/appointments/appointment.controller.ts(7,29): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/appointments/appointment.routes.ts(2,30): error TS2307: Cannot find module '../middleware/auth.ts' or its corresponding type declarations.
+src/modules/appointments/appointment.routes.ts(3,35): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/appointments/appointment.service.ts(1,47): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/appointments/appointment.service.ts(2,38): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/appointments/appointment.service.ts(3,33): error TS2307: Cannot find module '../auth/index.ts' or its corresponding type declarations.
+src/modules/appointments/appointment.service.ts(4,29): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/auth/auth.controller.ts(51,34): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type '{ name: string; email: string; password: string; role: "OPERATOR" | "USER"; avatarUrl: string | undefined; }' is not assignable to parameter of type '{ _id?: ObjectIdQueryTypeCasting; $assertPopulated?: <Paths = {}>(path: string | string[], values?: Partial<Paths> | undefined) => PopulateDocumentResult<IUser & Required<...>, Paths, PopulatedPathsDocumentType<...>, any>; ... 72 more ...; updatedAt?: DateQueryTypeCasting; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+      Types of property 'avatarUrl' are incompatible.
+        Type 'string | undefined' is not assignable to type 'string | RegExp'.
+          Type 'undefined' is not assignable to type 'string | RegExp'.
+src/modules/auth/auth.controller.ts(53,48): error TS2339: Property '_id' does not exist on type 'never'.
+src/modules/auth/auth.controller.ts(53,65): error TS2339: Property 'role' does not exist on type 'never'.
+src/modules/auth/auth.controller.ts(58,22): error TS2339: Property '_id' does not exist on type 'never'.
+src/modules/auth/auth.controller.ts(58,38): error TS2339: Property 'name' does not exist on type 'never'.
+src/modules/auth/auth.controller.ts(58,56): error TS2339: Property 'email' does not exist on type 'never'.
+src/modules/auth/auth.controller.ts(58,74): error TS2339: Property 'role' does not exist on type 'never'.
+src/modules/auth/auth.controller.ts(58,96): error TS2339: Property 'avatarUrl' does not exist on type 'never'.
+src/modules/doctors/doctor.service.ts(1,24): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/doctors/index.ts(1,38): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/doctors/index.ts(2,41): error TS2307: Cannot find module './doctor.routes.ts' or its corresponding type declarations.
+src/modules/slots/index.ts(1,47): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/slots/index.ts(2,39): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/slots/slot.routes.ts(2,27): error TS2307: Cannot find module '../middleware/auth.ts' or its corresponding type declarations.
+src/modules/slots/slot.routes.ts(3,10): error TS2305: Module '"./slot.service.ts"' has no exported member 'createSlot'.
+src/modules/slots/slot.routes.ts(3,22): error TS2305: Module '"./slot.service.ts"' has no exported member 'updateSlot'.
+src/modules/slots/slot.routes.ts(3,34): error TS2305: Module '"./slot.service.ts"' has no exported member 'deleteSlot'.
+src/modules/slots/slot.routes.ts(3,52): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/modules/slots/slot.service.ts(1,28): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+src/server.ts(15,35): error TS2304: Cannot find name 'authenticate'.
+src/server.ts(15,49): error TS2304: Cannot find name 'appointmentRoutes'.
+src/server.ts(18,28): error TS2304: Cannot find name 'authenticate'.
+src/server.ts(18,42): error TS2304: Cannot find name 'slotRoutes'.
+src/server.ts(21,28): error TS2304: Cannot find name 'authenticate'.
+src/server.ts(21,42): error TS2304: Cannot find name 'authorize'.
+src/server.ts(21,62): error TS2304: Cannot find name 'adminRoutes'.
+src/server.ts(24,32): error TS2304: Cannot find name 'authenticate'.
+src/server.ts(24,46): error TS2304: Cannot find name 'authorize'.
+src/server.ts(24,78): error TS2304: Cannot find name 'analyticsRoutes'.
