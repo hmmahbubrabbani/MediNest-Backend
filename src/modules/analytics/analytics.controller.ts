@@ -60,6 +60,30 @@ export async function getOperatorAnalytics(req: Request, res: Response): Promise
               },
             },
           ],
+          // Average patient rating per doctor (only rated visits count)
+          doctorRatings: [
+            { $match: { rating: { $ne: null } } },
+            {
+              $group: {
+                _id: "$doctorId",
+                doctorName: { $first: "$doctorName" },
+                department: { $first: "$department" },
+                avgRating: { $avg: "$rating" },
+                ratings: { $sum: 1 },
+              },
+            },
+            { $sort: { avgRating: -1, ratings: -1 } },
+            {
+              $project: {
+                _id: 0,
+                doctorId: "$_id",
+                doctorName: 1,
+                department: 1,
+                avgRating: { $round: ["$avgRating", 1] },
+                ratings: 1,
+              },
+            },
+          ],
         },
       },
       {
@@ -70,6 +94,7 @@ export async function getOperatorAnalytics(req: Request, res: Response): Promise
             $round: [{ $ifNull: [{ $first: "$summary.avgRating" }, 0] }, 1],
           },
           monthlyVolume: 1,
+          doctorRatings: 1,
         },
       },
     ]);
@@ -81,6 +106,7 @@ export async function getOperatorAnalytics(req: Request, res: Response): Promise
       totalAppointments: result?.totalAppointments ?? 0,
       avgRating: result?.avgRating ?? 0,
       monthlyVolume: result?.monthlyVolume ?? [],
+      doctorRatings: result?.doctorRatings ?? [],
     });
   } catch (err) {
     console.error("Operator analytics error:", err);
