@@ -49,6 +49,16 @@ app.use((_req, _res, next) => {
   ensureDB().then(() => next(), next);
 });
 
+// Friendly banner at the deployment root (the API itself lives under /api/v1)
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    service: "medinest-server",
+    status: "running",
+    api: "/api/v1",
+    health: "/api/v1/health",
+  });
+});
+
 app.get("/api/v1/health", (_req, res) => {
   res.status(200).json({ ok: true, service: "medinest-server" });
 });
