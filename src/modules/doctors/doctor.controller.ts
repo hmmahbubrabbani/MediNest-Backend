@@ -1,5 +1,7 @@
 import type { Request, Response } from "express";
+import mongoose from "mongoose";
 import { Doctor } from "./doctor.model.js";
+import { User } from "../auth/user.model.js";
 
 function escapeRegex(input: string): string {
   return input.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -124,16 +126,25 @@ export async function getMyProfile(req: Request, res: Response): Promise<void> {
 export async function createMyProfile(req: Request, res: Response): Promise<void> {
   try {
     const operatorId = req.user!.userId;
-    const { name, department, specialization, licenseNumber, city, clinicName, experienceYears, fee } = req.body as {
-      name?: string;
-      department?: string;
-      specialization?: string;
-      licenseNumber?: string;
-      city?: string;
-      clinicName?: string;
-      experienceYears?: number;
-      fee?: number;
-    };
+    const { name, department, specialization, licenseNumber, city, clinicName, experienceYears, fee, licenseDocumentUrl } =
+      req.body as {
+        name?: string;
+        department?: string;
+        specialization?: string;
+        licenseNumber?: string;
+        city?: string;
+        clinicName?: string;
+        experienceYears?: number;
+        fee?: number;
+        licenseDocumentUrl?: string;
+      };
+
+    // Optional link to the submitted license/certificate so admins can inspect it
+    const documentUrl = typeof licenseDocumentUrl === "string" ? licenseDocumentUrl.trim() : "";
+    if (documentUrl && !/^https?:\/\/\S+$/.test(documentUrl)) {
+      res.status(400).json({ success: false, message: "licenseDocumentUrl must be a valid http(s) URL" });
+      return;
+    }
 
     const required = { name, department, specialization, licenseNumber, city, clinicName };
     const missing = Object.entries(required)
@@ -182,7 +193,7 @@ export async function createMyProfile(req: Request, res: Response): Promise<void
       rating: 0,
       reviewCount: 0,
       avatarUrl: "",
-      licenseDocumentUrl: "",
+      licenseDocumentUrl: documentUrl,
       // Hidden from the public catalog until an admin approves it
       verificationStatus: "PENDING",
       isVerified: false,
@@ -193,5 +204,61 @@ export async function createMyProfile(req: Request, res: Response): Promise<void
   } catch (err) {
     console.error("Create profile error:", err);
     res.status(500).json({ success: false, message: "Failed to create doctor profile" });
+  }
+}
+
+// GET /api/v1/doctors/wishlist — the signed-in patient's saved specialists
+export async function getMyWishlist(req: Request, res: Response): Promise<void> {
+  try {
+    const user = await User.findById(req.user!.userId).select("wishlist").lean();
+    const ids = ((user?.wishlist ?? []) as unknown[]).map((id) => String(id));
+
+    if (ids.length === 0) {
+      res.status(200).json({ success: true, doctorIds: [], doctors: [] });
+      return;
+    }
+
+    // Only surface listings that are still live in the public catalog
+    const doctors = await Doctor.find({ _id: { $in: ids }, isVerified: true, isSuspended: false }).lean();
+    const order = new Map(ids.map((id, index) => [id, index]));
+    doctors.sort((a, b) => (order.get(String(a._id)) ?? 0) - (order.get(String(b._id)) ?? 0));
+
+    res.status(200).json({ success: true, doctorIds: ids, doctors });
+  } catch (err) {
+    console.error("Get wishlist error:", err);
+    res.status(500).json({ success: false, message: "Failed to load saved specialists" });
+  }
+}
+
+// POST /api/v1/doctors/:id/wishlist — bookmark / unbookmark a specialist
+export async function toggleWishlist(req: Request, res: Response): Promise<void> {
+  try {
+    const rawId = req.params.id;
+    const id = Array.isArray(rawId) ? rawId[0] : rawId;
+    if (!id || !mongoose.isValidObjectId(id)) {
+      res.status(400).json({ success: false, message: "Invalid specialist id" });
+      return;
+    }
+
+    const doctor = await Doctor.findById(id).select("_id").lean();
+    if (!doctor) {
+      res.status(404).json({ success: false, message: "Specialist not found" });
+      return;
+    }
+
+    const user = await User.findById(req.user!.userId).select("wishlist").lean();
+    const alreadySaved = (user?.wishlist ?? []).some((entry) => String(entry) === id);
+
+    await User.findByIdAndUpdate(
+      req.user!.userId,
+      alreadySaved
+        ? { $pull: { wishlist: new mongoose.Types.ObjectId(id) } }
+        : { $addToSet: { wishlist: new mongoose.Types.ObjectId(id) } }
+    );
+
+    res.status(200).json({ success: true, saved: !alreadySaved });
+  } catch (err) {
+    console.error("Toggle wishlist error:", err);
+    res.status(500).json({ success: false, message: "Could not update wishlist" });
   }
 }

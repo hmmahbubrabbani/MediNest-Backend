@@ -12,6 +12,7 @@ export interface IUser extends Document {
   bio?: string;
   isSuspended: boolean;
   googleId?: string;
+  wishlist: mongoose.Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +28,8 @@ const userSchema = new Schema<IUser>(
     bio: { type: String, default: "" },
     isSuspended: { type: Boolean, default: false },
     googleId: { type: String, unique: true, sparse: true },
+    // Saved specialists (patient wishlist)
+    wishlist: { type: [{ type: Schema.Types.ObjectId, ref: "Doctor" }], default: [] },
   },
   { timestamps: true }
 );

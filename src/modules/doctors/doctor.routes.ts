@@ -6,6 +6,8 @@ import {
   getDoctorById,
   getMyProfile,
   createMyProfile,
+  getMyWishlist,
+  toggleWishlist,
 } from "./doctor.controller.js";
 
 const router = Router();
@@ -19,6 +21,10 @@ router.get("/cities", listCities);
 // Authenticated operator: own listing (must precede /:id)
 router.get("/mine", authenticate, authorize("OPERATOR", "ADMIN"), getMyProfile);
 router.post("/profile", authenticate, authorize("OPERATOR"), createMyProfile);
+
+// Patient wishlist — saved specialists (must precede /:id)
+router.get("/wishlist", authenticate, authorize("USER"), getMyWishlist);
+router.post("/:id/wishlist", authenticate, authorize("USER"), toggleWishlist);
 
 router.get("/:id", getDoctorById);
 
