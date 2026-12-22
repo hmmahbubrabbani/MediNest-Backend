@@ -168,15 +168,20 @@ export async function cancelAppointment(req: Request, res: Response): Promise<vo
   }
 }
 
-// PATCH /api/v1/appointments/:id/rating — patient rates the specialist after a completed visit
+// PATCH /api/v1/appointments/:id/rate — patient rates the specialist after a completed visit
 export async function rateAppointment(req: Request, res: Response): Promise<void> {
   try {
     const { id } = req.params;
-    const { rating } = req.body as { rating?: unknown };
+    const { rating, review } = req.body as { rating?: unknown; review?: unknown };
 
     const value = typeof rating === "number" ? rating : Number(rating);
     if (!Number.isInteger(value) || value < 1 || value > 5) {
       res.status(400).json({ success: false, message: "rating must be an integer between 1 and 5" });
+      return;
+    }
+
+    if (review !== undefined && review !== null && (typeof review !== "string" || review.length > 500)) {
+      res.status(400).json({ success: false, message: "review must be a string of at most 500 characters" });
       return;
     }
 
@@ -192,17 +197,32 @@ export async function rateAppointment(req: Request, res: Response): Promise<void
     }
 
     if (appointment.status !== "COMPLETED") {
-      res.status(409).json({ success: false, message: "You can rate once the consultation is completed" });
+      res.status(400).json({ success: false, message: "You can rate once the consultation is completed" });
       return;
     }
 
-    // Re-rating simply overwrites the previous score for this visit
+    // Re-rating simply overwrites the previous feedback for this visit
     appointment.rating = value;
+    appointment.review = typeof review === "string" ? review.trim() : "";
+    appointment.ratedAt = new Date();
     await appointment.save();
 
-    // NOTE: Doctor.rating / reviewCount are deliberately left untouched so the
-    // seeded catalog values stay on display. Real patient feedback is surfaced
-    // through the operator analytics, which aggregate Appointment.rating.
+    // Recalculate the specialist's public aggregates from every rated visit
+    const [aggregated] = await Appointment.aggregate([
+      { $match: { doctorId: appointment.doctorId, rating: { $ne: null } } },
+      {
+        $group: {
+          _id: "$doctorId",
+          avgRating: { $avg: "$rating" },
+          ratingCount: { $sum: 1 },
+        },
+      },
+    ]);
+
+    await Doctor.findByIdAndUpdate(appointment.doctorId, {
+      avgRating: Math.round((aggregated?.avgRating ?? 0) * 10) / 10,
+      ratingCount: aggregated?.ratingCount ?? 0,
+    });
 
     res.status(200).json({ success: true, appointment });
   } catch (err) {

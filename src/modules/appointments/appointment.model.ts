@@ -21,7 +21,9 @@ export interface IAppointment extends Document {
   prescription?: string;
   consultationNotes?: string;
   attended: boolean;
-  rating?: number;
+  rating?: number | null;
+  review: string;
+  ratedAt?: Date | null;
   holdExpiresAt?: Date;
 }
 
@@ -51,7 +53,9 @@ const appointmentSchema = new Schema<IAppointment>(
     prescription: { type: String, default: "" },
     consultationNotes: { type: String, default: "" },
     attended: { type: Boolean, default: false },
-    rating: { type: Number, min: 1, max: 5 },
+    rating: { type: Number, min: 1, max: 5, default: null },
+    review: { type: String, trim: true, maxlength: 500, default: "" },
+    ratedAt: { type: Date, default: null },
     holdExpiresAt: { type: Date },
   },
   { timestamps: true }

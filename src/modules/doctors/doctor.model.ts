@@ -12,6 +12,9 @@ export interface IDoctor extends Document {
   fee: number;
   rating: number;
   reviewCount: number;
+  // Real patient-feedback aggregates, recalculated from rated Appointments
+  avgRating: number;
+  ratingCount: number;
   avatarUrl?: string;
   licenseDocumentUrl?: string;
   verificationStatus: "PENDING" | "APPROVED" | "REJECTED";
@@ -32,6 +35,8 @@ const doctorSchema = new Schema<IDoctor>(
     fee: { type: Number, required: true, min: 0 },
     rating: { type: Number, default: 0 },
     reviewCount: { type: Number, default: 0 },
+    avgRating: { type: Number, default: 0 },
+    ratingCount: { type: Number, default: 0 },
     avatarUrl: { type: String, default: "" },
     licenseDocumentUrl: { type: String, default: "" },
     verificationStatus: {
