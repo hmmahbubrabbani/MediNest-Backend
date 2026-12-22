@@ -101,7 +101,7 @@ Auth uses an HTTP-only cookie carrying a JWT (`credentials: true` on both CORS a
 
 ## Deployment (Vercel)
 
-The API runs as a single [Vercel Function](https://vercel.com/docs/frameworks/backend/express). Vercel detects the Express entry file (`src/app.ts` or `src/server.ts`) on its own — **no `vercel.json` and no extra entry file are needed**. `src/app.ts` opens MongoDB lazily on the first request through `ensureDB()` (one cached connection per warm function instance), so the app works whether Vercel imports the module with or without `src/server.ts`'s `listen()`.
+The API runs as a single [Vercel Function](https://vercel.com/docs/frameworks/backend/express). The committed `vercel.json` builds that function from `src/app.ts` (whose default export is the Express app) and routes **every** request to it — no extra entry file and no framework detection involved. `src/app.ts` opens MongoDB lazily on the first request through `ensureDB()` (one cached connection per warm function instance), so the app works whether Vercel imports the module with or without `src/server.ts`'s `listen()`.
 
 ### Steps
 
@@ -110,7 +110,7 @@ The API runs as a single [Vercel Function](https://vercel.com/docs/frameworks/ba
    - **MongoDB Atlas → Network Access:** allow `0.0.0.0/0` (or Vercel's current egress IPs). Vercel does not connect from your machine's IP, so a personal-IP allowlist will make every request fail.
    - A [Vercel](https://vercel.com) account (Hobby plan is enough).
 
-2. **Import the project** — [vercel.com/new](https://vercel.com/new) → import this repository → keep Root Directory `.` → let Vercel detect the framework → **Deploy**.
+2. **Import the project** — [vercel.com/new](https://vercel.com/new) → import this repository → keep Root Directory `.` → **Deploy** (the committed `vercel.json` wires the function and routing automatically).
 
 3. **Set environment variables** — Project → *Settings → Environment Variables* (set them for **Production** and **Preview**):
 
