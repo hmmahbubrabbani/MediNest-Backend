@@ -8,10 +8,10 @@ Express + MongoDB service that powers the MediNest frontend: JWT/cookie authenti
 
 | | URL |
 |---|---|
-| **Backend (Render)** | <!-- TODO: fill in after deploying --> `https://YOUR-RENDER-SERVICE.onrender.com` |
+| **Backend (Vercel)** | <!-- TODO: fill in after deploying --> `https://YOUR-VERCEL-APP.vercel.app` |
 | **Frontend (Vercel)** | <!-- TODO: fill in after deploying --> `https://YOUR-VERCEL-APP.vercel.app` |
 
-> ⚠️ **TODO:** replace the placeholders above after deploying, and set `CLIENT_URL` in Render to the **exact** frontend origin (no trailing slash) — CORS and cookie auth both depend on it.
+> ⚠️ **TODO:** replace the placeholders above after deploying, and set `CLIENT_URL` in Vercel to the **exact** frontend origin (no trailing slash) — CORS and cookie auth both depend on it.
 
 ## Test Credentials
 
@@ -89,7 +89,7 @@ Base path: `/api/v1`
 | **Auth** | `POST /auth/register`, `POST /auth/login`, `POST /auth/google`, `GET /auth/me`, `PATCH /auth/me`, `POST /auth/logout` |
 | **Doctors** | `GET /doctors`, `GET /doctors/cities`, `GET /doctors/mine`, `POST /doctors/profile`, `PATCH /doctors/profile` |
 | **Slots** | `GET /slots?doctorId=…` (public, from now + rolling 7 days), `GET /slots/mine`, `POST /slots`, `POST /slots/generate` |
-| **Appointments** | `POST /appointments`, `GET /appointments/mine`, `GET /appointments/queue`, `PATCH /appointments/:id/cancel`, `PATCH /appointments/:id/progress`, `PATCH /appointments/:id/rating` |
+| **Appointments** | `POST /appointments`, `GET /appointments/mine`, `GET /appointments/queue`, `PATCH /appointments/:id/cancel`, `PATCH /appointments/:id/progress`, `PATCH /appointments/:id/rate` (alias `/rating`) |
 | **Departments** | `GET /departments` (public category list, seeds defaults on first use) |
 | **Payments** | `POST /payments/stripe/create-session`, `GET /payments/stripe/verify`, `POST /payments/stripe/webhook` |
 | **Analytics** | `GET /analytics/operator`, `GET /analytics/admin` |
@@ -99,12 +99,37 @@ Base path: `/api/v1`
 
 Auth uses an HTTP-only cookie carrying a JWT (`credentials: true` on both CORS and `fetch`), so sessions survive page refreshes; role guards are applied per route (`USER` / `OPERATOR` / `ADMIN`).
 
-## Deployment (Render)
+## Deployment (Vercel)
 
-1. **New Web Service** → point at this repository.
-2. **Build command:** `npm run build` · **Start command:** `npm start` (compiles to `dist/server.js`).
-3. Add every required env var from the table above; set `CLIENT_URL` to the deployed Vercel URL exactly.
-4. Stripe webhook: point `POST /api/v1/payments/stripe/webhook` at your Render URL and set `STRIPE_WEBHOOK_SECRET`.
+The API runs as a single [Vercel Function](https://vercel.com/docs/frameworks/backend/express). Vercel detects the Express entry file (`src/app.ts` or `src/server.ts`) on its own — **no `vercel.json` and no extra entry file are needed**. `src/app.ts` opens MongoDB lazily on the first request through `ensureDB()` (one cached connection per warm function instance), so the app works whether Vercel imports the module with or without `src/server.ts`'s `listen()`.
+
+### Steps
+
+1. **Prerequisites**
+   - This repo pushed to GitHub.
+   - **MongoDB Atlas → Network Access:** allow `0.0.0.0/0` (or Vercel's current egress IPs). Vercel does not connect from your machine's IP, so a personal-IP allowlist will make every request fail.
+   - A [Vercel](https://vercel.com) account (Hobby plan is enough).
+
+2. **Import the project** — [vercel.com/new](https://vercel.com/new) → import this repository → keep Root Directory `.` → let Vercel detect the framework → **Deploy**.
+
+3. **Set environment variables** — Project → *Settings → Environment Variables* (set them for **Production** and **Preview**):
+
+   | Variable | Value |
+   |---|---|
+   | `MONGODB_URI` | Atlas connection string |
+   | `JWT_SECRET` | same value as local `.env` (min. 16 characters) |
+   | `CLIENT_URL` | exact frontend origin, e.g. `https://medinest-frontend.vercel.app` — **no trailing slash** |
+   | `GEMINI_API_KEY` | optional — AI triage endpoint |
+   | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | optional — Stripe payments |
+   | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | optional — Google Sign-In |
+
+   Don't set `NODE_ENV`: Vercel sets it to `production`, which is what flips auth cookies to `Secure; SameSite=None` — required for login to work cross-site (frontend and API on different `*.vercel.app` domains). After changing a variable, redeploy for it to take effect.
+
+4. **Verify the deployment** — open `https://<your-app>.vercel.app/api/v1/health` and expect `{"ok":true,"service":"medinest-server"}`. That response also proves the function reached MongoDB from Vercel. Then log in through the deployed frontend.
+
+5. **Point the frontend at it** — in the frontend's Vercel project set `NEXT_PUBLIC_API_URL=https://<your-app>.vercel.app/api/v1` (full base path, **no trailing slash**) and redeploy. Local development is unchanged: `npm run dev` still reads `.env` and serves `http://localhost:5000`.
+
+> **Stripe webhook:** if payments are enabled, the endpoint `POST /api/v1/payments/stripe/webhook` receives the raw body before `express.json()` parses it, so signature verification works on Vercel too.
 
 ## Tech Stack
 

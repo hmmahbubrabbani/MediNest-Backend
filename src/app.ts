@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { env } from "./config/env.js";
+import { connectDB } from "./config/db.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import appointmentRoutes from "./modules/appointments/appointment.routes.js";
@@ -23,9 +24,30 @@ app.use(
     credentials: true,
   })
 );
+// Stripe verifies its signature against the raw bytes — this path must be
+// parsed before express.json() consumes the body (its own raw() then no-ops)
+app.use("/api/v1/payments/stripe/webhook", express.raw({ type: "application/json" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true })); // Required for form POSTs
 app.use(cookieParser());
+
+// Serverless (Vercel) entries import this module without running src/server.ts,
+// so establish the DB connection lazily on the first request through one cached
+// promise per warm container. Locally src/server.ts connects before listen(),
+// so this resolves immediately via connectDB's readyState check.
+let dbConnection: Promise<void> | null = null;
+function ensureDB(): Promise<void> {
+  if (!dbConnection) {
+    dbConnection = connectDB().catch((err) => {
+      dbConnection = null; // failed attempt — let the next request retry
+      throw err;
+    });
+  }
+  return dbConnection;
+}
+app.use((_req, _res, next) => {
+  ensureDB().then(() => next(), next);
+});
 
 app.get("/api/v1/health", (_req, res) => {
   res.status(200).json({ ok: true, service: "medinest-server" });
