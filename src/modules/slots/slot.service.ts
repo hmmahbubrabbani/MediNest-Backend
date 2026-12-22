@@ -14,6 +14,95 @@ export async function releaseSlotLock(slotId: string) {
   return DoctorSlot.findByIdAndUpdate(slotId, { $set: { status: "OPEN" } });
 }
 
+/** Local date key (YYYY-MM-DD) — matches how slot dates are stored by the seeder. */
+function localDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function addDays(base: Date, days: number): Date {
+  const d = new Date(base);
+  d.setDate(base.getDate() + days);
+  return d;
+}
+
+// Default consultation windows — keep in sync with scripts/seed-slots.ts
+// 09:00-10:00, 10:15-11:15, 16:00-17:00, 17:15-18:15
+const DAILY_SLOTS: Array<{ start: number; end: number }> = [
+  { start: 540, end: 600 },
+  { start: 615, end: 675 },
+  { start: 960, end: 1020 },
+  { start: 1035, end: 1095 },
+];
+
+/** How far ahead availability is always kept. */
+const ROLLING_DAYS = 7;
+/** Never offer a window starting within this many minutes (matches seeder). */
+const LEAD_MINUTES = 60;
+
+/**
+ * Extends a doctor's default schedule so the next ROLLING_DAYS days are always
+ * bookable, instead of whatever window happened to exist when the seeder ran.
+ *
+ * Idempotent: windows that already exist are skipped, and any window that would
+ * overlap a slot the specialist created by hand is left alone.
+ */
+async function ensureUpcomingSlots(doctorId: string): Promise<void> {
+  const doctor = await Doctor.findOne({ _id: doctorId, isVerified: true, isSuspended: false })
+    .select("operatorId name clinicName fee")
+    .lean();
+  if (!doctor) return;
+
+  const now = new Date();
+  const today = localDateKey(now);
+  const lastDay = localDateKey(addDays(now, ROLLING_DAYS - 1));
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  const existing = await DoctorSlot.find({ doctorId, date: { $gte: today, $lte: lastDay } })
+    .select("date startMinutes endMinutes")
+    .lean();
+
+  const byDate = new Map<string, Array<{ startMinutes: number; endMinutes: number }>>();
+  for (const slot of existing) {
+    const list = byDate.get(slot.date) ?? [];
+    list.push({ startMinutes: slot.startMinutes, endMinutes: slot.endMinutes });
+    byDate.set(slot.date, list);
+  }
+
+  const toCreate: Array<Record<string, unknown>> = [];
+  for (let dayOffset = 0; dayOffset < ROLLING_DAYS; dayOffset++) {
+    const date = localDateKey(addDays(now, dayOffset));
+    const taken = byDate.get(date) ?? [];
+
+    for (const [slotIndex, slotWindow] of DAILY_SLOTS.entries()) {
+      // Today: skip windows starting sooner than the booking lead time
+      if (date === today && slotWindow.start < nowMinutes + LEAD_MINUTES) continue;
+      // Already exists, or collides with a slot the specialist created
+      if (taken.some((t) => slotWindow.start < t.endMinutes && t.startMinutes < slotWindow.end)) continue;
+
+      toCreate.push({
+        operatorId: doctor.operatorId,
+        doctorId: doctor._id,
+        doctorName: doctor.name,
+        clinicName: doctor.clinicName,
+        date,
+        startMinutes: slotWindow.start,
+        endMinutes: slotWindow.end,
+        fee: doctor.fee,
+        // Flip the mode each day so both consultation types stay bookable
+        mode: (dayOffset + slotIndex) % 2 === 0 ? "IN_PERSON" : "ONLINE",
+        status: "OPEN",
+      });
+    }
+  }
+
+  if (toCreate.length > 0) {
+    await DoctorSlot.insertMany(toCreate, { ordered: false });
+  }
+}
+
 export async function listSlots(query: {
   doctorId?: string | undefined;
   operatorId?: string | undefined;
@@ -25,6 +114,26 @@ export async function listSlots(query: {
   if (query.operatorId) filter.operatorId = query.operatorId;
   if (query.date) filter.date = query.date;
   if (query.status) filter.status = query.status;
+
+  // Keep availability topped up to a rolling 7 days before serving the list.
+  // A failure here must never break the listing itself.
+  if (query.doctorId) {
+    try {
+      await ensureUpcomingSlots(query.doctorId);
+    } catch (err) {
+      console.error("Slot roll-forward error:", err);
+    }
+  }
+
+  // Availability is always relative to "now": never surface an earlier date,
+  // and never a slot today whose start time has already passed.
+  const now = new Date();
+  const today = localDateKey(now);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  filter.$and = [
+    { date: { $gte: today } },
+    { $or: [{ date: { $gt: today } }, { startMinutes: { $gt: nowMinutes } }] },
+  ];
 
   return DoctorSlot.find(filter).sort({ date: 1, startMinutes: 1 }).lean();
 }
