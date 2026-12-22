@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { Doctor } from "../doctors/doctor.model.js";
 import { User } from "../auth/user.model.js";
 import { PaymentTransaction } from "../payments/payment.model.js";
+import { Appointment } from "../appointments/appointment.model.js";
 
 // GET /api/v1/admin/doctors — all doctor listings incl. pending applications
 export async function listAllDoctors(_req: Request, res: Response): Promise<void> {
@@ -105,5 +106,19 @@ export async function listTransactions(_req: Request, res: Response): Promise<vo
   } catch (err) {
     console.error("Admin list transactions error:", err);
     res.status(500).json({ success: false, message: "Failed to load transactions" });
+  }
+}
+
+// GET /api/v1/admin/appointments — every booking on the platform (newest first)
+export async function listAllAppointments(_req: Request, res: Response): Promise<void> {
+  try {
+    const appointments = await Appointment.find()
+      .sort({ appointmentDate: -1, startMinutes: -1 })
+      .limit(200)
+      .lean();
+    res.status(200).json({ success: true, appointments });
+  } catch (err) {
+    console.error("Admin list appointments error:", err);
+    res.status(500).json({ success: false, message: "Failed to load bookings" });
   }
 }

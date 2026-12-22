@@ -5,7 +5,13 @@ import {
   listAllUsers,
   updateUser,
   listTransactions,
+  listAllAppointments,
 } from "./admin.controller.js";
+import {
+  listDepartmentsAdmin,
+  addDepartment,
+  removeDepartment,
+} from "../departments/department.controller.js";
 
 const router = Router();
 
@@ -21,5 +27,13 @@ router.patch("/users/:id", updateUser);
 
 // Payment transaction audit
 router.get("/transactions", listTransactions);
+
+// Platform-wide booking oversight
+router.get("/appointments", listAllAppointments);
+
+// Category/department management
+router.get("/departments", listDepartmentsAdmin);
+router.post("/departments", addDepartment);
+router.delete("/departments/:id", removeDepartment);
 
 export default router;

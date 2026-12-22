@@ -1,15 +1,7 @@
 import type { Request, Response } from "express";
 import { env } from "../../config/env.js";
 import { Doctor } from "../doctors/doctor.model.js";
-
-const DEPARTMENTS = [
-  "Cardiology",
-  "Neurology",
-  "Pediatrics",
-  "Dermatology",
-  "Orthopedics",
-  "General Medicine",
-] as const;
+import { DEFAULT_DEPARTMENTS, getAllDepartmentNames } from "../departments/department.model.js";
 
 const KEYWORD_MAP: Record<string, string[]> = {
   Cardiology: ["chest pain", "heart", "palpitation", "blood pressure", "hypertension", "cholesterol"],
@@ -20,25 +12,31 @@ const KEYWORD_MAP: Record<string, string[]> = {
   "General Medicine": ["fever", "cold", "cough", "flu", "fatigue", "stomach", "nausea"],
 };
 
-const SYSTEM_PROMPT = `You are the MediNest AI Health Assistant, a healthcare triage helper.
+// The prompt is built from the live category list so admins can add/remove departments
+function buildSystemPrompt(departments: string[]): string {
+  return `You are the MediNest AI Health Assistant, a healthcare triage helper.
 Analyze the patient's description and respond ONLY with valid JSON (no markdown fences) in this exact shape:
-{"department":"<one of: Cardiology, Neurology, Pediatrics, Dermatology, Orthopedics, General Medicine>","guidance":"<2-3 sentences: summarize likely concern, recommend the department, and remind the patient this is not a professional diagnosis>"}`;
+{"department":"<one of: ${departments.join(", ")}>","guidance":"<2-3 sentences: summarize likely concern, recommend the department, and remind the patient this is not a professional diagnosis>"}`;
+}
 
 interface TriageResult {
-  department: (typeof DEPARTMENTS)[number];
+  department: string;
   guidance: string;
 }
 
-function ruleBasedTriage(prompt: string): TriageResult {
+function ruleBasedTriage(prompt: string, departments: string[]): TriageResult {
   const lower = prompt.toLowerCase();
-  let bestDept: TriageResult["department"] = "General Medicine";
+  const active = new Set(departments);
+  const fallback = active.has("General Medicine") ? "General Medicine" : (departments[0] ?? "General Medicine");
+  let bestDept = fallback;
   let bestScore = 0;
 
   for (const [dept, keywords] of Object.entries(KEYWORD_MAP)) {
+    if (!active.has(dept)) continue; // category was removed by an admin
     const score = keywords.reduce((acc, kw) => acc + (lower.includes(kw) ? 1 : 0), 0);
     if (score > bestScore) {
       bestScore = score;
-      bestDept = dept as TriageResult["department"];
+      bestDept = dept;
     }
   }
 
@@ -48,7 +46,7 @@ function ruleBasedTriage(prompt: string): TriageResult {
   };
 }
 
-async function geminiTriage(prompt: string): Promise<TriageResult | null> {
+async function geminiTriage(prompt: string, departments: string[]): Promise<TriageResult | null> {
   if (!env.GEMINI_API_KEY) return null;
 
   try {
@@ -58,7 +56,7 @@ async function geminiTriage(prompt: string): Promise<TriageResult | null> {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          systemInstruction: { parts: [{ text: buildSystemPrompt(departments) }] },
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: { temperature: 0.3, maxOutputTokens: 512 },
         }),
@@ -80,7 +78,7 @@ async function geminiTriage(prompt: string): Promise<TriageResult | null> {
     if (!jsonMatch) return null;
 
     const parsed = JSON.parse(jsonMatch[0]) as { department?: string; guidance?: string };
-    const department = DEPARTMENTS.find(
+    const department = departments.find(
       (d) => d.toLowerCase() === (parsed.department ?? "").toLowerCase()
     );
 
@@ -102,8 +100,16 @@ export async function triage(req: Request, res: Response): Promise<void> {
       return;
     }
 
-    const geminiResult = await geminiTriage(prompt.trim());
-    const result = geminiResult ?? ruleBasedTriage(prompt);
+    // Live category list; fall back to the shipped defaults if the lookup fails
+    let departments: string[];
+    try {
+      departments = await getAllDepartmentNames();
+    } catch {
+      departments = [...DEFAULT_DEPARTMENTS];
+    }
+
+    const geminiResult = await geminiTriage(prompt.trim(), departments);
+    const result = geminiResult ?? ruleBasedTriage(prompt, departments);
 
     const specialists = await Doctor.find({ department: result.department, isVerified: true, isSuspended: false })
       .sort({ rating: -1, reviewCount: -1 })

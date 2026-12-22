@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import mongoose from "mongoose";
 import { Doctor } from "./doctor.model.js";
 import { User } from "../auth/user.model.js";
+import { getAllDepartmentNames } from "../departments/department.model.js";
 
 function escapeRegex(input: string): string {
   return input.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -102,15 +103,6 @@ export async function getDoctorById(req: Request, res: Response): Promise<void> 
   }
 }
 
-const VALID_DEPARTMENTS = [
-  "Cardiology",
-  "Neurology",
-  "Pediatrics",
-  "Dermatology",
-  "Orthopedics",
-  "General Medicine",
-];
-
 // GET /api/v1/doctors/mine — the signed-in operator's own listing (null until created)
 export async function getMyProfile(req: Request, res: Response): Promise<void> {
   try {
@@ -155,10 +147,13 @@ export async function createMyProfile(req: Request, res: Response): Promise<void
       return;
     }
 
-    if (!VALID_DEPARTMENTS.includes(department!)) {
+    // Categories are managed at runtime by admins — validate against the live list
+    const activeDepartments = await getAllDepartmentNames();
+    const trimmedDepartment = department!.trim();
+    if (!activeDepartments.some((d) => d.toLowerCase() === trimmedDepartment.toLowerCase())) {
       res.status(400).json({
         success: false,
-        message: `department must be one of: ${VALID_DEPARTMENTS.join(", ")}`,
+        message: `department must be one of: ${activeDepartments.join(", ")}`,
       });
       return;
     }
@@ -183,7 +178,7 @@ export async function createMyProfile(req: Request, res: Response): Promise<void
     const doctor = await Doctor.create({
       operatorId,
       name: name!.trim(),
-      department: department!,
+      department: trimmedDepartment,
       specialization: specialization!.trim(),
       licenseNumber: licenseNumber!.trim(),
       city: city!.trim(),

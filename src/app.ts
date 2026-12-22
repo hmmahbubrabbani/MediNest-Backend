@@ -12,6 +12,7 @@ import doctorRoutes from "./modules/doctors/doctor.routes.js";
 import paymentRoutes from "./modules/payments/payment.routes.js";
 import aiRoutes from "./modules/ai/ai.routes.js";
 import supportRoutes from "./modules/support/ticket.routes.js";
+import departmentRoutes from "./modules/departments/department.routes.js";
 import { authenticate, authorize } from "./middleware/auth.js";
 
 const app = express();
@@ -35,6 +36,9 @@ app.use("/api/v1/auth", authRoutes);
 
 // Doctors: public specialist catalog (compound filter + pagination)
 app.use("/api/v1/doctors", doctorRoutes);
+
+// Departments: public category list (admin CRUD lives behind /admin below)
+app.use("/api/v1/departments", departmentRoutes);
 
 // Appointments: authenticated users (controller scopes mine/queue/cancel/progress by ownership & role)
 app.use("/api/v1/appointments", authenticate, appointmentRoutes);

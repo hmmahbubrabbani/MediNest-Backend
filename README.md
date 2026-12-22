@@ -2,7 +2,7 @@
 
 > REST API for **MediNest**, an online doctor-appointment platform for Bangladesh.
 
-Express + MongoDB service that powers the MediNest frontend: JWT/cookie authentication, doctor catalog and scheduling, appointment lifecycle with Stripe payments, role-based analytics for operators and administrators, an admin verification queue, and an AI triage endpoint.
+Express + MongoDB service that powers the MediNest frontend: JWT/cookie authentication, doctor catalog and scheduling, appointment lifecycle with Stripe payments, role-based analytics for operators and administrators, an admin verification queue with platform-wide booking oversight and admin-managed departments, and an AI triage endpoint.
 
 ## Live Deployment
 
@@ -90,9 +90,10 @@ Base path: `/api/v1`
 | **Doctors** | `GET /doctors`, `GET /doctors/cities`, `GET /doctors/mine`, `POST /doctors/profile`, `PATCH /doctors/profile` |
 | **Slots** | `GET /slots?doctorId=…` (public, from now + rolling 7 days), `GET /slots/mine`, `POST /slots`, `POST /slots/generate` |
 | **Appointments** | `POST /appointments`, `GET /appointments/mine`, `GET /appointments/queue`, `PATCH /appointments/:id/cancel`, `PATCH /appointments/:id/progress`, `PATCH /appointments/:id/rating` |
+| **Departments** | `GET /departments` (public category list, seeds defaults on first use) |
 | **Payments** | `POST /payments/stripe/create-session`, `GET /payments/stripe/verify`, `POST /payments/stripe/webhook` |
 | **Analytics** | `GET /analytics/operator`, `GET /analytics/admin` |
-| **Admin** | `GET /admin/doctors`, `PATCH /admin/doctors/:id/review`, `GET /admin/users`, `PATCH /admin/users/:id`, `GET /admin/transactions` |
+| **Admin** | `GET /admin/doctors`, `PATCH /admin/doctors/:id/review`, `GET /admin/users`, `PATCH /admin/users/:id`, `GET /admin/transactions`, `GET /admin/appointments`, `GET /admin/departments`, `POST /admin/departments`, `DELETE /admin/departments/:id` |
 | **AI** | `POST /ai/triage` |
 | **Support** | support/contact routes under `/support` |
 
