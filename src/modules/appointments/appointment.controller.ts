@@ -168,6 +168,49 @@ export async function cancelAppointment(req: Request, res: Response): Promise<vo
   }
 }
 
+// PATCH /api/v1/appointments/:id/rating — patient rates the specialist after a completed visit
+export async function rateAppointment(req: Request, res: Response): Promise<void> {
+  try {
+    const { id } = req.params;
+    const { rating } = req.body as { rating?: unknown };
+
+    const value = typeof rating === "number" ? rating : Number(rating);
+    if (!Number.isInteger(value) || value < 1 || value > 5) {
+      res.status(400).json({ success: false, message: "rating must be an integer between 1 and 5" });
+      return;
+    }
+
+    const appointment = await Appointment.findById(id);
+    if (!appointment) {
+      res.status(404).json({ success: false, message: "Appointment not found" });
+      return;
+    }
+
+    if (String(appointment.patientId) !== req.user?.userId) {
+      res.status(403).json({ success: false, message: "You can only rate your own appointments" });
+      return;
+    }
+
+    if (appointment.status !== "COMPLETED") {
+      res.status(409).json({ success: false, message: "You can rate once the consultation is completed" });
+      return;
+    }
+
+    // Re-rating simply overwrites the previous score for this visit
+    appointment.rating = value;
+    await appointment.save();
+
+    // NOTE: Doctor.rating / reviewCount are deliberately left untouched so the
+    // seeded catalog values stay on display. Real patient feedback is surfaced
+    // through the operator analytics, which aggregate Appointment.rating.
+
+    res.status(200).json({ success: true, appointment });
+  } catch (err) {
+    console.error("Rate appointment error:", err);
+    res.status(500).json({ success: false, message: "Failed to save rating" });
+  }
+}
+
 // PATCH /api/v1/appointments/:id/progress — operator updates status, Rx, and notes
 export async function updateProgress(req: Request, res: Response): Promise<void> {
   try {
