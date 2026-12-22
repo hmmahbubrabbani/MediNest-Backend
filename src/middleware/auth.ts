@@ -19,7 +19,18 @@ declare global {
 
 export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const token = req.cookies?.token;
+    // Accept either the httpOnly session cookie or a classic "Authorization: Bearer <jwt>" header
+    const authorization = req.headers.authorization;
+    const cookieToken =
+      typeof req.cookies?.token === "string" && req.cookies.token.trim()
+        ? req.cookies.token
+        : undefined;
+    const bearerToken =
+      typeof authorization === "string" && /^Bearer\s+/i.test(authorization)
+        ? authorization.replace(/^Bearer\s+/i, "").trim()
+        : undefined;
+    const token = cookieToken ?? bearerToken;
+
     if (!token) {
       res.status(401).json({ success: false, message: "Authentication required" });
       return;
