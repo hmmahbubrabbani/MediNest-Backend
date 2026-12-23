@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import { env } from "./config/env.js";
+import { clientOrigins } from "./config/env.js";
 import { connectDB } from "./config/db.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -20,7 +20,12 @@ const app = express();
 
 app.use(
   cors({
-    origin: env.CLIENT_URL,
+    // Function form so the allow-list is checked exactly (a string origin is
+    // compared verbatim, so a trailing slash in CLIENT_URL would silently fail).
+    // Requests without an Origin header (curl, server-to-server) pass through.
+    origin: (origin, callback) => {
+      callback(null, !origin || clientOrigins.includes(origin));
+    },
     credentials: true,
   })
 );

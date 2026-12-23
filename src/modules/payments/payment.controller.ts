@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import Stripe from "stripe";
-import { env } from "../../config/env.js";
+import { env, primaryClientOrigin } from "../../config/env.js";
 import { Appointment } from "../appointments/appointment.model.js";
 import { DoctorSlot } from "../slots/slot.model.js";
 import { User } from "../auth/user.model.js";
@@ -99,8 +99,8 @@ export async function createStripeSession(req: Request, res: Response): Promise<
         patientId,
         tranId,
       },
-      success_url: `${env.CLIENT_URL}/payment/success?session_id={CHECKOUT_SESSION_ID}&tran_id=${tranId}`,
-      cancel_url: `${env.CLIENT_URL}/payment/cancel?tran_id=${tranId}`,
+      success_url: `${primaryClientOrigin}/payment/success?session_id={CHECKOUT_SESSION_ID}&tran_id=${tranId}`,
+      cancel_url: `${primaryClientOrigin}/payment/cancel?tran_id=${tranId}`,
     });
 
     // Store the Stripe session ID on the transaction
