@@ -4,18 +4,37 @@
 
 Express + MongoDB service that powers the MediNest frontend: JWT/cookie authentication, doctor catalog and scheduling, appointment lifecycle with Stripe payments, role-based analytics for operators and administrators, an admin verification queue with platform-wide booking oversight and admin-managed departments, and an AI triage endpoint.
 
+## Key Features
+
+- **Auth & access control** — email/password register + login (bcrypt, JWT in an HTTP-only cookie), Google Sign-In, `GET/PATCH /auth/me`, logout, and per-route role guards (`USER` / `OPERATOR` / `ADMIN`)
+- **Doctor catalog** — public specialist search with compound filters (department, city, fee range, free-text) plus pagination and a city list endpoint
+- **Scheduling** — public rolling 7-day slot grid that only exposes slots from *now* onward; operators build a weekly schedule and generate per-day slots
+- **Appointments** — book, list mine, view the practice queue, cancel / start / complete, and one-way patient rating; every query is scoped by ownership and role
+- **Payments** — Stripe checkout session creation, verification endpoint, and a webhook that receives the raw body *before* `express.json()` so signature verification works on Vercel
+- **Admin console** — doctor verification queue (approve/reject with a locked decided state), user management, transaction audit, all-bookings oversight, and department CRUD (add/remove blocked while doctors still belong to a category)
+- **Analytics** — separate operator (own practice) and admin (platform-wide) rollups across doctors, departments and payments
+- **AI triage + support** — `POST /ai/triage` powered by Google Gemini (degrades gracefully when no key is set) and public support ticket submission with admin triage
+- **Serverless-ready** — one exported Express app with a lazily-opened, cached MongoDB connection per warm Vercel function instance; Zod-validated environment and a central error handler
+- **CORS locked** to the configured frontend origin(s) with `credentials: true`
+
 ## Live Deployment
 
 | | URL |
 |---|---|
-| **Backend (Vercel)** | <!-- TODO: fill in after deploying --> `https://YOUR-VERCEL-APP.vercel.app` |
-| **Frontend (Vercel)** | <!-- TODO: fill in after deploying --> `https://YOUR-VERCEL-APP.vercel.app` |
+| **Backend API (Vercel)** | `https://medi-nest-backend.vercel.app/api/v1` |
+| **API health check** | `https://medi-nest-backend.vercel.app/api/v1/health` → `{"ok":true,"service":"medinest-server"}` |
+| **Frontend (Vercel)** | `https://medinest-frontend.vercel.app` |
 
-> ⚠️ **TODO:** replace the placeholders above after deploying, and set `CLIENT_URL` in Vercel to the **exact** frontend origin (no trailing slash) — CORS and cookie auth both depend on it.
+Two environment variables tie the pair together — keep them in sync or login breaks with a CORS error:
+
+| Project | Variable | Value |
+|---|---|---|
+| Backend | `CLIENT_URL` | `https://medinest-frontend.vercel.app` (the exact origin; **no trailing slash**, comma-separate extra origins) |
+| Frontend | `NEXT_PUBLIC_API_URL` | `https://medi-nest-backend.vercel.app/api/v1` (no trailing slash) |
 
 ## Test Credentials
 
-Run `npm run seed` first (see below), then log in at the live site or `http://localhost:3000`.
+Sign in at the live site or `http://localhost:3000` — all three accounts already exist in the **production** database, so they work against the deployed API as-is. Against a fresh local database, run `npm run seed` first (see Local Setup below).
 
 | Role | Email | Password |
 |---|---|---|
@@ -56,7 +75,7 @@ Defined and validated with Zod in `src/config/env.ts`; the process refuses to st
 |---|---|---|
 | `MONGODB_URI` | ✅ | MongoDB connection string — never commit the real value |
 | `JWT_SECRET` | ✅ | Signing secret for access tokens (min. 16 characters) |
-| `CLIENT_URL` | ✅ | Allowed CORS origin — must equal the deployed frontend URL |
+| `CLIENT_URL` | ✅ | Allowed CORS origin — must equal the deployed frontend URL (comma-separate extra origins if needed) |
 | `PORT` | optional (5000) | HTTP port |
 | `NODE_ENV` | optional | `development` \| `test` \| `production` |
 | `SERVER_URL` | optional | Public API base URL (used in payment callbacks) |
@@ -118,12 +137,17 @@ The API runs as a single [Vercel Function](https://vercel.com/docs/frameworks/ba
    |---|---|
    | `MONGODB_URI` | Atlas connection string |
    | `JWT_SECRET` | same value as local `.env` (min. 16 characters) |
-   | `CLIENT_URL` | exact frontend origin, e.g. `https://medinest-frontend.vercel.app` — **no trailing slash** |
+   | `CLIENT_URL` | exact frontend origin, e.g. `https://medinest-frontend.vercel.app` — **no trailing slash**; comma-separate additional origins if you need more than one |
+   | `NODE_ENV` | `production` — required in Vercel (see note below) |
    | `GEMINI_API_KEY` | optional — AI triage endpoint |
    | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | optional — Stripe payments |
    | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | optional — Google Sign-In |
 
-   Don't set `NODE_ENV`: Vercel sets it to `production`, which is what flips auth cookies to `Secure; SameSite=None` — required for login to work cross-site (frontend and API on different `*.vercel.app` domains). After changing a variable, redeploy for it to take effect.
+   `NODE_ENV` must be `production`: that is what flips auth cookies to `Secure; SameSite=None`, which is required for login to work cross-site (frontend and API on different `*.vercel.app` domains). Vercel sets it by default, but this project pins it explicitly — never override it with `development`.
+
+   Env vars are **baked into the function at build time**, so after changing one you must redeploy for it to take effect.
+
+   > **When every request 500s with no CORS headers:** `src/config/env.ts` validates the environment with Zod at import time, so a malformed value (e.g. `CLIENT_URL` missing its `https://`) crashes the whole function before Express ever runs — the browser then reports it as `No 'Access-Control-Allow-Origin' header`. Diagnose with `vercel logs https://<your-app>.vercel.app`.
 
 4. **Verify the deployment** — open `https://<your-app>.vercel.app/api/v1/health` and expect `{"ok":true,"service":"medinest-server"}`. That response also proves the function reached MongoDB from Vercel. Then log in through the deployed frontend.
 
